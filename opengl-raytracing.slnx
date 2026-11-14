@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="opengl-raytracing/opengl-raytracing.vcxproj" Id="07433047-7a8c-433b-a0be-25df72af00bc" />
+</Solution>
