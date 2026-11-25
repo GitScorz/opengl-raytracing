@@ -10,9 +10,21 @@
 bool first_mouse = true;
 double last_mouse_x, last_mouse_y;
 
-void framebuffer_size_callback(GLFWwindow* window, int width, int height) 
+static float calc_aspect_ratio(int width, int height)
+{
+	return static_cast<float>(width) / static_cast<float>(height);
+}
+
+static void framebuffer_size_callback(GLFWwindow* window, int width, int height) 
 {
 	glViewport(0, 0, width, height);
+
+	if (height == 0) return;
+
+	camera* cam = static_cast<camera*>(glfwGetWindowUserPointer(window));
+	if (cam == nullptr) return;
+
+	cam->set_aspect_ratio(calc_aspect_ratio(width, height));
 }
 
 bool is_key_being_pressed(GLFWwindow* window, int key)
@@ -85,13 +97,14 @@ int main()
 
 	camera cam = camera({
 		.fov = 70.0f,
-		.aspect_ratio = (float)window_width / (float)window_height,
+		.aspect_ratio = calc_aspect_ratio(window_width, window_height),
 		.near_plane = 0.05f,
 		.far_plane = 100.0f,
 		.pos = glm::vec3(1.0f, 1.0f, 1.0f),
 		.sensivity = 0.1f,
 	});
 
+	glfwSetWindowUserPointer(window, &cam);
 
 	// shader program
 	struct Vertex {
@@ -141,7 +154,9 @@ int main()
 			raytracer.set_mat4("uView", cam.get_view_matrix());
 			raytracer.set_mat4("uProjection", cam.get_projection_matrix());
 			raytracer.set_vec2("uResolution", glm::vec2(window_width, window_height));
-				
+			raytracer.set_mat4("uInvProjection", cam.get_inverse_projection_matrix());
+			raytracer.set_mat4("uInvView", cam.get_inverse_view_matrix());
+
 			glBindVertexArray(VAO);
 			glDrawArrays(GL_TRIANGLES, 0, 6);
 

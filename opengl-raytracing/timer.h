@@ -25,7 +25,7 @@ public:
 
 		long long duration = end - start;
 
-		return (double)duration;
+		return static_cast<double>(duration);
 	}
 
 private:

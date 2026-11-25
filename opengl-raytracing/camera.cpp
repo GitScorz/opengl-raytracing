@@ -29,9 +29,25 @@ glm::mat4 camera::get_view_matrix() const
 	return glm::lookAt(m_position, center, m_up);
 }
 
-glm::mat4 camera::get_projection_matrix() const 
+glm::mat4 camera::get_inverse_view_matrix() const
 {
-	return glm::perspective(glm::radians(m_fov), m_aspect_ratio, m_near_plane, m_far_plane);
+	return glm::inverse(get_view_matrix());
+}
+
+glm::mat4 camera::get_projection_matrix() 
+{
+	if (m_projection_changed)
+	{
+		m_projection_changed = false;
+		m_projection_matrix = glm::perspective(glm::radians(m_fov), m_aspect_ratio, m_near_plane, m_far_plane);
+	}
+
+	return m_projection_matrix;
+}
+
+glm::mat4 camera::get_inverse_projection_matrix()
+{
+	return glm::inverse(get_projection_matrix());
 }
 
 void camera::process_mouse_movement(float xoffset, float yoffset, bool constrain_pitch) {
@@ -91,7 +107,8 @@ void camera::set_rotation(float pitch, float yaw)
 
 void camera::set_fov(float fov) 
 { 
-	m_fov = fov; 
+	m_projection_changed = true;
+	m_fov = fov;
 }
 
 void camera::set_sensitivity(float sensitivity) 
@@ -99,8 +116,9 @@ void camera::set_sensitivity(float sensitivity)
 	m_sensitivity = sensitivity; 
 }
 
-void camera::setAspectRatio(float aspect_ratio) 
+void camera::set_aspect_ratio(float aspect_ratio) 
 { 
+	m_projection_changed = true;
 	m_aspect_ratio = aspect_ratio; 
 }
 

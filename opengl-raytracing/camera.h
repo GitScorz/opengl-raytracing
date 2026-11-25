@@ -20,7 +20,9 @@ public:
 	void update();
 
 	glm::mat4 get_view_matrix() const;
-	glm::mat4 get_projection_matrix() const;
+	glm::mat4 get_inverse_view_matrix() const;
+	glm::mat4 get_projection_matrix();
+	glm::mat4 get_inverse_projection_matrix();
 
 	void process_mouse_movement(float xoffset, float yoffset, bool constrain_pitch = true);
 	void move_forward(float distance);
@@ -35,7 +37,7 @@ public:
 
 	void set_fov(float fov);
 	void set_sensitivity(float sensitivity);
-	void setAspectRatio(float aspect_ratio);
+	void set_aspect_ratio(float aspect_ratio);
 	void setMouseMovementEnabled(bool enabled);
 
 private:
@@ -54,6 +56,8 @@ private:
 	glm::vec3 m_forward = glm::vec3(0.0f, 0.0f, -1.0f);
 	glm::vec3 m_right = glm::vec3(1.0f, 0.0f, 0.0f);
 
-	bool m_mouse_mov_enabled = true;
-};
+	glm::mat4 m_projection_matrix = glm::mat4(0.0f);
 
+	bool m_mouse_mov_enabled = true;
+	bool m_projection_changed = true;
+};

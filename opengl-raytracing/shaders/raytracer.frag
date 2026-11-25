@@ -6,11 +6,20 @@
 out vec4 FragColor;
 
 uniform vec2 uResolution;
+//uniform vec3 uCamPos;
+uniform mat4 uInvView;
+uniform mat4 uInvProjection;
+
 
 struct Ray
 {
 	vec3 origin;
 	vec3 direction;
+};
+
+struct Material
+{
+	
 };
 
 struct Hit_record
@@ -19,6 +28,7 @@ struct Hit_record
 	vec3 normal;
 	float t;
 	bool front_face;
+	Material mat;
 };
 
 struct Sphere
@@ -123,11 +133,16 @@ Ray get_ray(inout uint frag_seed, vec2 frag_coord)
 	vec2 uv = pixel_sample.xy / uResolution;
 	vec2 p = uv * 2.0 - 1.0;
 
-	p.x *= uResolution.x / uResolution.y;
+//	p.x *= uResolution.x / uResolution.y;
 
-	vec3 ray_origin = vec3(0.0);
-	vec3 ray_direction = vec3(p, -1.0);
-	return Ray(ray_origin, ray_direction);
+	vec3 ray_origin = uInvView[3].xyz;
+
+	vec4 ray_direction = uInvProjection * vec4(p, -1, 1);
+	ray_direction = ray_direction / ray_direction.w;
+	ray_direction = uInvView * vec4(ray_direction.xyz, 0);
+	ray_direction = normalize(ray_direction);
+
+	return Ray(ray_origin, ray_direction.xyz);
 }
 
 // próximo: cap 10
