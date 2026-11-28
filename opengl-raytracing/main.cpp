@@ -136,32 +136,40 @@ int main()
 
 	{
 		double last_frame = glfwGetTime();
-		shader raytracer("shaders/raytracer.vert", "shaders/raytracer.frag");
+		try {
 
-		while (!glfwWindowShouldClose(window))
+			shader raytracer("shaders/raytracer.vert", "shaders/raytracer.frag");
+
+			while (!glfwWindowShouldClose(window))
+			{
+				const double now = glfwGetTime();
+				const float delta_time = static_cast<float>(now - last_frame);
+				last_frame = now;
+
+				glClear(GL_COLOR_BUFFER_BIT);
+
+				process_input(window, cam, delta_time);
+
+				glfwGetFramebufferSize(window, &window_width, &window_height); // update window size
+
+				raytracer.use();
+				raytracer.set_mat4("uView", cam.get_view_matrix());
+				raytracer.set_mat4("uProjection", cam.get_projection_matrix());
+				raytracer.set_vec2("uResolution", glm::vec2(window_width, window_height));
+				raytracer.set_mat4("uInvProjection", cam.get_inverse_projection_matrix());
+				raytracer.set_mat4("uInvView", cam.get_inverse_view_matrix());
+
+				glBindVertexArray(VAO);
+				glDrawArrays(GL_TRIANGLES, 0, 6);
+
+				glfwSwapBuffers(window);
+				glfwPollEvents();
+			}
+
+		}
+		catch (const std::exception& e)
 		{
-			const double now = glfwGetTime();
-			const float delta_time = static_cast<float>(now - last_frame);
-			last_frame = now;
-
-			glClear(GL_COLOR_BUFFER_BIT);
-
-			process_input(window, cam, delta_time);
-
-			glfwGetFramebufferSize(window, &window_width, &window_height); // update window size
-
-			raytracer.use();
-			raytracer.set_mat4("uView", cam.get_view_matrix());
-			raytracer.set_mat4("uProjection", cam.get_projection_matrix());
-			raytracer.set_vec2("uResolution", glm::vec2(window_width, window_height));
-			raytracer.set_mat4("uInvProjection", cam.get_inverse_projection_matrix());
-			raytracer.set_mat4("uInvView", cam.get_inverse_view_matrix());
-
-			glBindVertexArray(VAO);
-			glDrawArrays(GL_TRIANGLES, 0, 6);
-
-			glfwSwapBuffers(window);
-			glfwPollEvents();
+			std::cerr << e.what() << std::endl;
 		}
 	}
 

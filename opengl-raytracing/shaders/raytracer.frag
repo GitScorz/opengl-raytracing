@@ -1,7 +1,11 @@
 #version 460 core
 
+uint seed;
+
 #include "./utils.glsl"
-#include "./constants.glsl"
+
+#include "./components/Material.glsl"
+#include "./components/Sphere.glsl"
 
 out vec4 FragColor;
 
@@ -10,16 +14,19 @@ uniform vec2 uResolution;
 uniform mat4 uInvView;
 uniform mat4 uInvProjection;
 
+Material material_ground = create_material_lambertian(vec3(0.8, 0.8, 0.0));
+Material material_center = create_material_lambertian(vec3(0.1, 0.2, 0.5));
+
+// index of refraction of air / index of refraction of water
+Material material_left = create_material_dielectric(1.5);
+Material material_bubble = create_material_dielectric(1.0 / 1.5);
+
+Material material_right = create_material_metal(vec3(0.8, 0.6, 0.2), 1.0);
 
 struct Ray
 {
 	vec3 origin;
 	vec3 direction;
-};
-
-struct Material
-{
-	
 };
 
 struct Hit_record
@@ -31,11 +38,11 @@ struct Hit_record
 	Material mat;
 };
 
-struct Sphere
+void set_face_normal(inout Hit_record rec, const Ray r)
 {
-	vec3 center;
-	float radius;
-};
+	rec.front_face = dot(r.direction, rec.normal) < 0;
+	rec.normal = rec.front_face ? rec.normal : -rec.normal;
+}
 
 vec3 ray_at(Ray r, float t)
 {
@@ -67,16 +74,70 @@ bool hit_sphere(Sphere s, Ray r, float ray_tmin, float ray_tmax, out Hit_record 
 	rec.t = root;
 	rec.point = ray_at(r, rec.t);
 	rec.normal = (rec.point - s.center) / s.radius;
-	rec.front_face = dot(r.direction, rec.normal) < 0;
+//	rec.front_face = dot(r.direction, rec.normal) < 0;
+	set_face_normal(rec, r);
+	rec.mat = s.mat;
 
 	return true;
 }
 
-vec3 ray_color(inout uint seed, Ray r)
+
+bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout Ray scattered)
 {
-	Sphere spheres[2] = {
-		Sphere(vec3(0.0, 0.0, -1.0), 0.5),
-		Sphere(vec3(0.0, -100.5, -1.0), 100.0),
+	Material material = rec.mat;
+
+	attenuation = material.albedo;
+
+	if (material.type == MAT_LAMBERTIAN)
+	{
+		vec3 scatter_dir = rec.normal + random_unit_vector();
+		if (near_zero(scatter_dir)) 
+			scatter_dir = rec.normal;
+		
+		scattered = Ray(rec.point, scatter_dir);
+		return true;
+	} 
+	else if (material.type == MAT_METAL) 
+	{
+		vec3 reflected = reflect(r_in.direction, rec.normal);
+		reflected = normalize(reflected) + (material.fuzz * random_unit_vector());
+
+		scattered = Ray(rec.point, reflected);
+		return dot(scattered.direction, rec.normal) > 0;
+	}
+	else if (material.type == MAT_DIELECTRIC)
+	{
+		float ri = rec.front_face ? (1.0 / material.refraction_index) : material.refraction_index;
+		vec3 unit_dir = normalize(r_in.direction);
+		
+		float cos_theta = min(dot(-unit_dir, rec.normal), 1.0);
+		float sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+		
+		bool cannot_refract = ri * sin_theta > 1.0;
+		vec3 direction;
+		if (cannot_refract || fresnel_schlick(cos_theta, ri) > random_float())
+		{
+			direction = reflect(unit_dir, rec.normal);
+		}
+		else {
+			direction = refract(unit_dir, rec.normal, ri);
+		}
+
+		scattered = Ray(rec.point, direction);
+		return true;
+	}
+	
+	return false;
+}
+
+vec3 ray_color(Ray r)
+{
+	Sphere spheres[5] = {
+		Sphere(vec3(0.0, 0.0, -1.2), 0.5, material_center),
+		Sphere(vec3(-1.0, 0.0, -1.0), 0.5, material_left),
+		Sphere(vec3(-1.0, 0.0, -1.0), 0.4, material_bubble),
+		Sphere(vec3(1.0, 0.0, -1.0), 0.5, material_right),
+		Sphere(vec3(0.0, -100.5, -1.0), 100.0, material_ground),
 	};
 
 	vec3 attenuation = vec3(1.0);
@@ -102,9 +163,13 @@ vec3 ray_color(inout uint seed, Ray r)
 
 		if (hitted_anything)
 		{
-			vec3 direction = rec.normal + random_unit_vector(seed);
-			attenuation = 0.5 * attenuation;
-			r = Ray(rec.point, direction);
+			Ray scattered;
+			vec3 bounce_att;
+			if (!scatter(r, rec, bounce_att, scattered))
+				return vec3(0.0);
+
+			attenuation *= bounce_att;
+			r = scattered;
 		}
 		else {
 			vec3 unit_direction = normalize(r.direction);
@@ -117,17 +182,17 @@ vec3 ray_color(inout uint seed, Ray r)
 	return vec3(0.0);
 }
 
-vec3 sample_square(inout uint frag_seed)
+vec3 sample_square()
 {
 	return vec3(
-		random_float(frag_seed) - 0.5, 
-		random_float(frag_seed) - 0.5, 
+		random_float() - 0.5, 
+		random_float() - 0.5, 
 		0.0);
 }
 
-Ray get_ray(inout uint frag_seed, vec2 frag_coord)
+Ray get_ray(vec2 frag_coord)
 {
-	vec3 offset = sample_square(frag_seed);
+	vec3 offset = sample_square();
 	vec2 pixel_sample = frag_coord.xy + offset.xy;
 
 	vec2 uv = pixel_sample.xy / uResolution;
@@ -145,19 +210,18 @@ Ray get_ray(inout uint frag_seed, vec2 frag_coord)
 	return Ray(ray_origin, ray_direction.xyz);
 }
 
-// próximo: cap 10
 
 void main()
 {
-	uint seed = uint(gl_FragCoord.y) * uint(uResolution.x) + uint(gl_FragCoord.x);
+	seed = uint(gl_FragCoord.y) * uint(uResolution.x) + uint(gl_FragCoord.x);
 
 	vec3 colors_increase = vec3(0.0);
 
 	// ANTI-ALIASING
 	for (int i = 0; i < SAMPLES_PER_PIXEL; i++)
 	{
-		Ray r = get_ray(seed, gl_FragCoord.xy);
-		colors_increase += ray_color(seed, r);
+		Ray r = get_ray(gl_FragCoord.xy);
+		colors_increase += ray_color(r);
 	}
 
 	colors_increase = colors_increase / float(SAMPLES_PER_PIXEL);
