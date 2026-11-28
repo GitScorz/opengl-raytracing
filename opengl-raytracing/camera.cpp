@@ -6,7 +6,9 @@ camera::camera(const camera_settings& settings)
 	m_near_plane(settings.near_plane),
 	m_far_plane(settings.far_plane),
 	m_position(settings.pos),
-	m_sensitivity(settings.sensivity)
+	m_sensitivity(settings.sensivity),
+	m_defocus_angle(settings.defocus_angle),
+	m_focus_dist(settings.focus_dist)
 {
 	
 };
@@ -125,4 +127,24 @@ void camera::set_aspect_ratio(float aspect_ratio)
 void camera::setMouseMovementEnabled(bool enabled) 
 { 
 	m_mouse_mov_enabled = enabled; 
+}
+
+float camera::get_focus_dist()
+{
+	return m_focus_dist;
+}
+
+void camera::set_focus_dist(float val)
+{
+	m_focus_dist = val;
+}
+
+float camera::get_defocus_angle()
+{
+	return m_defocus_angle;
+}
+
+void camera::set_defocus_angle(float val)
+{
+	m_defocus_angle = val;
 }

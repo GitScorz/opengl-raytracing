@@ -10,9 +10,11 @@ uint seed;
 out vec4 FragColor;
 
 uniform vec2 uResolution;
-//uniform vec3 uCamPos;
 uniform mat4 uInvView;
 uniform mat4 uInvProjection;
+
+uniform float uFocusDist;
+uniform float uDefocusAngle;
 
 Material material_ground = create_material_lambertian(vec3(0.8, 0.8, 0.0));
 Material material_center = create_material_lambertian(vec3(0.1, 0.2, 0.5));
@@ -49,6 +51,12 @@ vec3 ray_at(Ray r, float t)
 	return r.origin + t * r.direction;
 }
 
+vec3 defocus_disk_sample(vec3 center, vec3 disk_u, vec3 disk_v)
+{
+	vec3 p = random_in_unit_disk();
+	return center + (p.x * disk_u) + (p.y * disk_v);
+}
+
 bool hit_sphere(Sphere s, Ray r, float ray_tmin, float ray_tmax, out Hit_record rec)
 {
 	vec3 oc = s.center - r.origin;
@@ -81,6 +89,8 @@ bool hit_sphere(Sphere s, Ray r, float ray_tmin, float ray_tmax, out Hit_record 
 	return true;
 }
 
+
+#include "./scenes/phyllotaxis.glsl"
 
 bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout Ray scattered)
 {
@@ -148,18 +158,20 @@ vec3 ray_color(Ray r)
 		float closest_so_far = 1e30;
 		Hit_record rec;
 
-		for (int i = 0; i < spheres.length(); i++)
-		{
-			Hit_record temp;
-			bool hit = hit_sphere(spheres[i], r, 0.001, closest_so_far, temp);
+		hitted_anything = hit_world(r, 0.001, closest_so_far, rec);
 
-			if (hit)
-			{
-				hitted_anything = true;
-				closest_so_far = temp.t;
-				rec = temp;
-			}
-		}
+//		for (int i = 0; i < spheres.length(); i++)
+//		{
+//			Hit_record temp;
+//			bool hit = hit_sphere(spheres[i], r, 0.001, closest_so_far, temp);
+//
+//			if (hit)
+//			{
+//				hitted_anything = true;
+//				closest_so_far = temp.t;
+//				rec = temp;
+//			}
+//		}
 
 		if (hitted_anything)
 		{
@@ -182,14 +194,6 @@ vec3 ray_color(Ray r)
 	return vec3(0.0);
 }
 
-vec3 sample_square()
-{
-	return vec3(
-		random_float() - 0.5, 
-		random_float() - 0.5, 
-		0.0);
-}
-
 Ray get_ray(vec2 frag_coord)
 {
 	vec3 offset = sample_square();
@@ -200,14 +204,25 @@ Ray get_ray(vec2 frag_coord)
 
 //	p.x *= uResolution.x / uResolution.y;
 
-	vec3 ray_origin = uInvView[3].xyz;
+	vec3 camera_center = uInvView[3].xyz;
 
 	vec4 ray_direction = uInvProjection * vec4(p, -1, 1);
 	ray_direction = ray_direction / ray_direction.w;
 	ray_direction = uInvView * vec4(ray_direction.xyz, 0);
 	ray_direction = normalize(ray_direction);
 
-	return Ray(ray_origin, ray_direction.xyz);
+	Ray pinhole_ray = Ray(camera_center, ray_direction.xyz);
+	vec3 focus_point = ray_at(pinhole_ray, uFocusDist / dot(ray_direction.xyz, -uInvView[2].xyz));
+	float defocus_radius = uFocusDist * tan(degrees_to_radians(uDefocusAngle / 2.0));
+
+	vec3 disk_u = uInvView[0].xyz * defocus_radius;
+	vec3 disk_v = uInvView[1].xyz * defocus_radius;
+
+	vec3 ray_origin = (uDefocusAngle <= 0.0) 
+		? camera_center 
+		: defocus_disk_sample(camera_center, disk_u, disk_v);
+
+	return Ray(ray_origin, focus_point - ray_origin);
 }
 
 

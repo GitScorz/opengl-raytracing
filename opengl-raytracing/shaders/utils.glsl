@@ -31,6 +31,14 @@ vec3 random_vector(float min, float max)
     return vec3(random_float(min, max), random_float(min, max), random_float(min, max));
 }
 
+vec3 sample_square()
+{
+	return vec3(
+		random_float() - 0.5, 
+		random_float() - 0.5, 
+		0.0);
+}
+
 float length_squared(vec3 v3)
 {
 	return dot(v3, v3);
@@ -89,8 +97,7 @@ vec3 random_in_unit_disk()
 	}
 }
 
-//vec3 defocus_disk_sample()
-//{
-//	vec3 p = random_in_unit_disk();
-////	return center + (p[0] * de
-//}
+float degrees_to_radians(float d)
+{
+	return d * (PI / 180.0);
+}

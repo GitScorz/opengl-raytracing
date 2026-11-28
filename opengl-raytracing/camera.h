@@ -10,6 +10,8 @@ struct camera_settings
 	float far_plane;
 	const glm::vec3& pos;
 	float sensivity;
+	float defocus_angle;
+	float focus_dist;
 };
 
 class camera
@@ -40,12 +42,18 @@ public:
 	void set_aspect_ratio(float aspect_ratio);
 	void setMouseMovementEnabled(bool enabled);
 
+	float get_focus_dist();
+	void set_focus_dist(float val);
+
+	float get_defocus_angle();
+	void set_defocus_angle(float val);
+
 private:
 	float m_fov;
 	float m_aspect_ratio;
 	float m_near_plane;
 	float m_far_plane;
-	float m_sensitivity = 0.0f;
+	float m_sensitivity, m_defocus_angle, m_focus_dist = 0.0f;
 
 	glm::vec3 m_position = glm::vec3(0.0f);
 	glm::vec3 m_rotation = glm::vec3(0.0f, -90.0f, 0.0f);
