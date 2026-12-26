@@ -94,8 +94,6 @@ bool hit_sphere(Sphere s, Ray r, float ray_tmin, float ray_tmax, out Hit_record 
 	return true;
 }
 
-// #include "./scenes/phyllotaxis.glsl"
-
 bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout Ray scattered)
 {
 	Material material = rec.mat;

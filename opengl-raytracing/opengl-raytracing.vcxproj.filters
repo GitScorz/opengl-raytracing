@@ -1199,6 +1199,9 @@
     <ClInclude Include="BVH.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>
+    <ClInclude Include="phyllotaxis.h">
+      <Filter>Arquivos de Cabeçalho</Filter>
+    </ClInclude>
     <ClInclude Include="sphere.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>

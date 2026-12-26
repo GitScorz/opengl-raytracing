@@ -12,6 +12,10 @@
 #include "sphere.h"
 
 #include "BVH.h"
+#include "phyllotaxis.h"
+
+// true: phyllotaxis scene, false: the default scene from the book
+constexpr bool USE_PHYLLOTAXIS = true;
 
 bool first_mouse = true;
 double last_mouse_x, last_mouse_y;
@@ -106,7 +110,7 @@ int main()
 		.aspect_ratio = calc_aspect_ratio(window_width, window_height),
 		.near_plane = 0.05f,
 		.far_plane = 100.0f,
-		.pos = glm::vec3(1.0f, 1.0f, 1.0f),
+		.pos = USE_PHYLLOTAXIS ? glm::vec3(0.0f, 1.3f, 6.5f) : glm::vec3(1.0f, 1.0f, 1.0f),
 		.sensivity = 0.1f,
 		.defocus_angle = 1.2f,
 		.focus_dist = 5.06f
@@ -152,7 +156,11 @@ int main()
 	
 	auto material_right = add_material(materials, create_material_metal(glm::vec3(0.8f, 0.6f, 0.2f), 1.0f));
 
-	std::vector<Sphere> spheres = {
+	std::vector<Sphere> spheres;
+
+	if (USE_PHYLLOTAXIS)
+		phyllotaxis::add_scene(spheres, materials);
+	else spheres = {
 		{ glm::vec3(0.0f, 0.0f, -1.2f), 0.5f, material_center },
 		{ glm::vec3(-1.0f, 0.0f, -1.0f), 0.5f, material_left },
 		{ glm::vec3(-1.0f, 0.0f, -1.0f), 0.4f, material_bubble },

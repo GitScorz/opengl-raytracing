@@ -159,6 +159,7 @@
   <ItemGroup>
     <ClInclude Include="AABB.h" />
     <ClInclude Include="BVH.h" />
+    <ClInclude Include="phyllotaxis.h" />
     <ClInclude Include="camera.h" />
     <ClInclude Include="dependencies\include\assimp\aabb.h" />
     <ClInclude Include="dependencies\include\assimp\ai_assert.h" />

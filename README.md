@@ -1,25 +1,28 @@
 # opengl-raytracing
 
-A GPU path tracer written in an OpenGL fragment shader, with a free-fly camera.
+A small path tracer that lives in a fragment shader. I'm making it to learn how this stuff works.
 
 ![preview](images/preview.png)
 
-## Features
+Diffuse, metal and glass spheres, a bit of depth of field, and a camera you can fly around with `WASD`, `Q`/`E` and the mouse.
 
-- Diffuse, metal and glass materials
-- Depth of field
-- Procedural sphere scene (golden-angle spiral)
-- Camera controls: `WASD` to move, `Q`/`E` for down/up, mouse to look
+The spiral scene is AI generated, I just wanted something nice to look at. Set `USE_PHYLLOTAXIS` to `false` in `main.cpp` for the plain one from the book.
 
-## Build
+## The BVH
 
-Open `opengl-raytracing.slnx` in Visual Studio 2026 and run (x64). The dependencies are already included.
+Every ray used to test every sphere. Now the spheres sit in boxes inside boxes, and a ray that misses a box skips everything in it. The tree is built in C++, flattened into an array, and walked in the shader with a small stack.
 
-## Next steps
+The spiral went from 11 to 16 FPS at 800x600. With only five spheres it got slower, oh well.
 
-Performance: it currently runs at about 8 FPS. The plan is to add progressive rendering (accumulating samples across frames) and a BVH.
+## Running it
 
-## References
+Open `opengl-raytracing.slnx` in Visual Studio 2026 and run it (x64). Dependencies are included.
+
+## Next
+
+Progressive rendering, and a smarter BVH.
+
+## Thanks to
 
 - [Ray Tracing in One Weekend](https://raytracing.github.io/)
 - [LearnOpenGL](https://learnopengl.com/)
