@@ -16,7 +16,7 @@ public:
 		stop();
 	}
 
-	double stop()
+	double stop() const
 	{
 		auto end_timepoint = high_resolution_clock::now();
 		

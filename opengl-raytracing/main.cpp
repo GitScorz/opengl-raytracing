@@ -5,17 +5,19 @@
 #include <print>
 #include <vector>
 #include <cstddef>
+#include <array>
 
 #include "camera.h"
 #include "shader.h"
 #include "material.h"
 #include "sphere.h"
-
 #include "BVH.h"
+#include "SSBO.h"
+
 #include "phyllotaxis.h"
 
 // true: phyllotaxis scene, false: the default scene from the book
-constexpr bool USE_PHYLLOTAXIS = true;
+constexpr bool USE_PHYLLOTAXIS = false;
 
 bool first_mouse = true;
 double last_mouse_x, last_mouse_y;
@@ -37,7 +39,7 @@ static void framebuffer_size_callback(GLFWwindow* window, int width, int height)
 	cam->set_aspect_ratio(calc_aspect_ratio(width, height));
 }
 
-bool is_key_being_pressed(GLFWwindow* window, int key)
+bool isKeyBeingPressed(GLFWwindow* window, int key)
 {
 	return glfwGetKey(window, key) == GLFW_PRESS;
 }
@@ -54,17 +56,17 @@ void process_input(GLFWwindow* window, camera& cam, float delta_time)
 		first_mouse = false;
 	}
 
-	if (is_key_being_pressed(window, GLFW_KEY_ESCAPE)) glfwSetWindowShouldClose(window, true);
+	if (isKeyBeingPressed(window, GLFW_KEY_ESCAPE)) glfwSetWindowShouldClose(window, true);
 
 	const float distance = 4.5f * delta_time;
 
-	if (is_key_being_pressed(window, GLFW_KEY_W)) cam.move_forward(distance);
-	if (is_key_being_pressed(window, GLFW_KEY_S)) cam.move_forward(-distance);
-	if (is_key_being_pressed(window, GLFW_KEY_D)) cam.move_right(distance);
-	if (is_key_being_pressed(window, GLFW_KEY_A)) cam.move_right(-distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_W)) cam.move_forward(distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_S)) cam.move_forward(-distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_D)) cam.move_right(distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_A)) cam.move_right(-distance);
 
-	if (is_key_being_pressed(window, GLFW_KEY_E)) cam.move_up(distance);
-	if (is_key_being_pressed(window, GLFW_KEY_Q)) cam.move_up(-distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_E)) cam.move_up(distance);
+	if (isKeyBeingPressed(window, GLFW_KEY_Q)) cam.move_up(-distance);
 
 	cam.process_mouse_movement(static_cast<float>(mouse_x - last_mouse_x), static_cast<float>(last_mouse_y - mouse_y), true);
 
@@ -198,29 +200,15 @@ int main()
 			<< " sphere=" << gpu_nodes[i].sphere_index << std::endl;
 	}*/
 
-	// TODO: implement SSBO class lol
-	GLuint ssbo;
-	glGenBuffers(1, &ssbo);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo);
-	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Sphere) * spheres.size(), spheres.data(), GL_STATIC_DRAW);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, ssbo);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-
-	GLuint ssbo2;
-	glGenBuffers(1, &ssbo2);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo2);
-	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Material) * materials.size(), materials.data(), GL_STATIC_DRAW);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, ssbo2);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-
-	GLuint ssbo3;
-	glGenBuffers(1, &ssbo3);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo3);
-	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(GPUBVHNode) * gpu_nodes.size(), gpu_nodes.data(), GL_STATIC_DRAW);
-	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, ssbo3);
-	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
-
 	{
+		SSBO<Sphere> sphereBuffer(spheres);
+		SSBO<Material> materialsBuffer(materials);
+		SSBO<GPUBVHNode> gpuBvhBuffer(gpu_nodes);
+
+		sphereBuffer.bind(0);
+		materialsBuffer.bind(1);
+		gpuBvhBuffer.bind(2);
+
 		double last_frame = glfwGetTime();
 		double last_window_upd = glfwGetTime();
 		try {
