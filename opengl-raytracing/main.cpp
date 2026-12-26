@@ -3,9 +3,15 @@
 #include <iostream>
 #include <stdexcept>
 #include <print>
+#include <vector>
+#include <cstddef>
 
 #include "camera.h"
 #include "shader.h"
+#include "material.h"
+#include "sphere.h"
+
+#include "BVH.h"
 
 bool first_mouse = true;
 double last_mouse_x, last_mouse_y;
@@ -62,7 +68,7 @@ void process_input(GLFWwindow* window, camera& cam, float delta_time)
 	last_mouse_y = mouse_y;
 }
 
-int main() 
+int main()
 {
 	glfwInit();
 
@@ -104,7 +110,7 @@ int main()
 		.sensivity = 0.1f,
 		.defocus_angle = 1.2f,
 		.focus_dist = 5.06f
-	});
+		});
 
 	glfwSetWindowUserPointer(window, &cam);
 
@@ -135,6 +141,76 @@ int main()
 	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
 	glEnableVertexAttribArray(0);
 
+	std::vector<Material> materials = {};
+
+	auto material_ground = add_material(materials, create_material_lambertian(glm::vec3(0.8f, 0.8f, 0.0f)));
+	auto material_center = add_material(materials, create_material_lambertian(glm::vec3(0.1f, 0.2f, 0.5f)));
+
+	// index of refraction of air / index of refraction of water
+	auto material_left = add_material(materials, create_material_dielectric(1.5f));
+	auto material_bubble = add_material(materials, create_material_dielectric(1.0f / 1.5f));
+	
+	auto material_right = add_material(materials, create_material_metal(glm::vec3(0.8f, 0.6f, 0.2f), 1.0f));
+
+	std::vector<Sphere> spheres = {
+		{ glm::vec3(0.0f, 0.0f, -1.2f), 0.5f, material_center },
+		{ glm::vec3(-1.0f, 0.0f, -1.0f), 0.5f, material_left },
+		{ glm::vec3(-1.0f, 0.0f, -1.0f), 0.4f, material_bubble },
+		{ glm::vec3(1.0f, 0.0f, -1.0f), 0.5f, material_right },
+		
+		{ glm::vec3(0.0f, -100.5f, -1.0f), 100.0f, material_ground },
+	};
+
+	/*srand(time(NULL));
+
+	for (int i = 0; i < 485; i++)
+	{
+		int randX = rand() % 50;
+		int randY = rand() % 50;
+		int randZ = rand() % 50;
+
+		spheres.push_back({ glm::vec3(randX, randY, randZ), 0.5f, material_right });
+	}*/
+
+	auto root = build(spheres, 0, spheres.size());
+
+	/*std::cout << "spheres: " << spheres.size() << std::endl;
+	std::cout << "node: " << count_nodes(*root) << std::endl;
+	std::cout << "min root: " << root->box.min.x << " " << root->box.min.y << " " << root->box.min.z << std::endl;
+	std::cout << "max root: " << root->box.max.x << " " << root->box.max.y << " " << root->box.max.z << std::endl;*/
+
+	std::vector<GPUBVHNode> gpu_nodes;
+	flatten(*root, gpu_nodes);
+
+	/*for (size_t i = 0; i < gpu_nodes.size(); i++)
+	{
+		std::cout << i
+			<< ": left=" << gpu_nodes[i].left_child
+			<< " right=" << gpu_nodes[i].right_child
+			<< " sphere=" << gpu_nodes[i].sphere_index << std::endl;
+	}*/
+
+	// TODO: implement SSBO class lol
+	GLuint ssbo;
+	glGenBuffers(1, &ssbo);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo);
+	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Sphere) * spheres.size(), spheres.data(), GL_STATIC_DRAW);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, ssbo);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+	GLuint ssbo2;
+	glGenBuffers(1, &ssbo2);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo2);
+	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(Material) * materials.size(), materials.data(), GL_STATIC_DRAW);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, ssbo2);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+	GLuint ssbo3;
+	glGenBuffers(1, &ssbo3);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, ssbo3);
+	glBufferData(GL_SHADER_STORAGE_BUFFER, sizeof(GPUBVHNode) * gpu_nodes.size(), gpu_nodes.data(), GL_STATIC_DRAW);
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, ssbo3);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 
 	{
 		double last_frame = glfwGetTime();
@@ -167,6 +243,8 @@ int main()
 				glBindVertexArray(VAO);
 				glDrawArrays(GL_TRIANGLES, 0, 6);
 
+				fps++;
+
 				if ((now - last_window_upd) >= 1.0) {
 					std::string title = "ray tracing [" + std::to_string(fps) + " FPS]";
 					glfwSetWindowTitle(window, title.c_str());
@@ -174,8 +252,6 @@ int main()
 					fps = 0;
 				}
 				
-				fps++;
-
 				last_frame = now;
 
 				glfwSwapBuffers(window);
@@ -189,28 +265,10 @@ int main()
 		}
 	}
 
-	for (int i = 0; i < 4; i++)
-	{
+	/*AABB test = AABB().get_sphere(glm::vec3(10, 0, 0), 1.0f);;
 
-		for (int j = 0; j < 4; j++)
-		{
-			std::cout << cam.get_view_matrix()[i][j] << ", ";
-		}
-
-		std::cout << "\n";
-	}
-
-	// inverse
-	//0.980955, 1.49012e-08, 0.194233, -0,
-	//	0.0554902, 0.958322, -0.280248, 0,
-	//	-0.186138, 0.285688, 0.940072, -0,
-	//	-1.12548, 0.931499, 0.725011, 1,
-
-	// not inversed
-	//0.998135, 0.0113348, -0.0599877, 0,
-	//	-6.51926e-09, 0.982613, 0.185667, 0,
-	//	0.0610492, -0.18532, 0.98078, 0,
-	//	0.803956, -0.583927, -2.46795, 1,
+	std::println("{}, {}, {}", test.min.x, test.min.y, test.min.z);
+	std::println("{}, {}, {}", test.max.x, test.max.y, test.max.z);*/
 
 	glfwDestroyWindow(window);
 	glfwTerminate();

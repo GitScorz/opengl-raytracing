@@ -2,5 +2,5 @@ struct Sphere
 {
 	vec3 center;
 	float radius;
-	Material mat;
+	int material_index;
 };

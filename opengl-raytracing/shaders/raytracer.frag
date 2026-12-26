@@ -6,6 +6,19 @@ uint seed;
 
 #include "./components/Material.glsl"
 #include "./components/Sphere.glsl"
+#include "./components/BVHNode.glsl"
+
+readonly layout (std430, binding = 0) buffer SpheresBuffer {
+	Sphere spheres[];
+};
+
+readonly layout (std430, binding = 1) buffer MaterialsBuffer {
+	Material materials[];
+};
+
+readonly layout (std430, binding = 2) buffer BVHNodesBuffer {
+	BVHNode nodes[];
+};
 
 out vec4 FragColor;
 
@@ -16,20 +29,13 @@ uniform mat4 uInvProjection;
 uniform float uFocusDist;
 uniform float uDefocusAngle;
 
-Material material_ground = create_material_lambertian(vec3(0.8, 0.8, 0.0));
-Material material_center = create_material_lambertian(vec3(0.1, 0.2, 0.5));
-
-// index of refraction of air / index of refraction of water
-Material material_left = create_material_dielectric(1.5);
-Material material_bubble = create_material_dielectric(1.0 / 1.5);
-
-Material material_right = create_material_metal(vec3(0.8, 0.6, 0.2), 1.0);
-
 struct Ray
 {
 	vec3 origin;
 	vec3 direction;
 };
+
+#include "./components/AABB.glsl"
 
 struct Hit_record
 {
@@ -82,15 +88,13 @@ bool hit_sphere(Sphere s, Ray r, float ray_tmin, float ray_tmax, out Hit_record 
 	rec.t = root;
 	rec.point = ray_at(r, rec.t);
 	rec.normal = (rec.point - s.center) / s.radius;
-//	rec.front_face = dot(r.direction, rec.normal) < 0;
 	set_face_normal(rec, r);
-	rec.mat = s.mat;
+	rec.mat = materials[s.material_index];
 
 	return true;
 }
 
-
-#include "./scenes/phyllotaxis.glsl"
+// #include "./scenes/phyllotaxis.glsl"
 
 bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout Ray scattered)
 {
@@ -98,7 +102,7 @@ bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout
 
 	attenuation = material.albedo;
 
-	if (material.type == MAT_LAMBERTIAN)
+	if (material.type == MAT_TYPE_LAMBERTIAN)
 	{
 		vec3 scatter_dir = rec.normal + random_unit_vector();
 		if (near_zero(scatter_dir)) 
@@ -107,7 +111,7 @@ bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout
 		scattered = Ray(rec.point, scatter_dir);
 		return true;
 	} 
-	else if (material.type == MAT_METAL) 
+	else if (material.type == MAT_TYPE_METAL) 
 	{
 		vec3 reflected = reflect(r_in.direction, rec.normal);
 		reflected = normalize(reflected) + (material.fuzz * random_unit_vector());
@@ -115,7 +119,7 @@ bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout
 		scattered = Ray(rec.point, reflected);
 		return dot(scattered.direction, rec.normal) > 0;
 	}
-	else if (material.type == MAT_DIELECTRIC)
+	else if (material.type == MAT_TYPE_DIELECTRIC)
 	{
 		float ri = rec.front_face ? (1.0 / material.refraction_index) : material.refraction_index;
 		vec3 unit_dir = normalize(r_in.direction);
@@ -142,14 +146,6 @@ bool scatter(in const Ray r_in, in Hit_record rec, inout vec3 attenuation, inout
 
 vec3 ray_color(Ray r)
 {
-	Sphere spheres[5] = {
-		Sphere(vec3(0.0, 0.0, -1.2), 0.5, material_center),
-		Sphere(vec3(-1.0, 0.0, -1.0), 0.5, material_left),
-		Sphere(vec3(-1.0, 0.0, -1.0), 0.4, material_bubble),
-		Sphere(vec3(1.0, 0.0, -1.0), 0.5, material_right),
-		Sphere(vec3(0.0, -100.5, -1.0), 100.0, material_ground),
-	};
-
 	vec3 attenuation = vec3(1.0);
 
 	for (int bounce = 0; bounce < MAX_DEPTH; bounce++)
@@ -158,20 +154,38 @@ vec3 ray_color(Ray r)
 		float closest_so_far = 1e30;
 		Hit_record rec;
 
-		hitted_anything = hit_world(r, 0.001, closest_so_far, rec);
+		// bvh stack
+		uint stack[32];
+		int count = 0;
 
-//		for (int i = 0; i < spheres.length(); i++)
-//		{
-//			Hit_record temp;
-//			bool hit = hit_sphere(spheres[i], r, 0.001, closest_so_far, temp);
-//
-//			if (hit)
-//			{
-//				hitted_anything = true;
-//				closest_so_far = temp.t;
-//				rec = temp;
-//			}
-//		}
+		stack[count++] = 0;
+
+		while (count > 0)
+		{
+			uint index = stack[--count];
+			BVHNode node = nodes[index];
+
+			if (!hit_aabb(r, AABB(node.min, node.max), 0.001, closest_so_far))
+				continue;
+
+			if (node.left_child == 0)
+			{
+				Hit_record temp;
+				bool hit = hit_sphere(spheres[node.sphere_index], r, 0.001, closest_so_far, temp);
+
+				if (hit)
+				{
+					hitted_anything = true;
+					closest_so_far = temp.t;
+					rec = temp;
+				}
+
+				continue;
+			}
+
+			stack[count++] = node.right_child;
+			stack[count++] = node.left_child;
+		}
 
 		if (hitted_anything)
 		{
@@ -225,6 +239,7 @@ Ray get_ray(vec2 frag_coord)
 	return Ray(ray_origin, focus_point - ray_origin);
 }
 
+//AABB box_test = AABB(vec3(0.0, 0.0, -1.2) - vec3(0.5), vec3(0.0, 0.0, -1.2) + vec3(0.5));
 
 void main()
 {
@@ -237,6 +252,11 @@ void main()
 	{
 		Ray r = get_ray(gl_FragCoord.xy);
 		colors_increase += ray_color(r);
+
+//		if (hit_aabb(r, box_test, 0, 1e30))
+//		{
+//			colors_increase += vec3(255, 0, 0);
+//		}
 	}
 
 	colors_increase = colors_increase / float(SAMPLES_PER_PIXEL);
